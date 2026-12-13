@@ -59,7 +59,7 @@ source .venv/bin/activate
 # .venv\Scripts\activate
 
 python -m pip install -U pip
-pip install -e ".[dev]"
+pip install -e ".[dev,sequence]"
 pytest -q
 factorgpt demo --config config.yaml --output runs
 ```
