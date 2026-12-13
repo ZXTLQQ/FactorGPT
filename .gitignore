@@ -1,115 +1,45 @@
-# 字节码 / 缓存
+# Local Python artifacts
 __pycache__/
 *.py[cod]
-*.pyc
-
-# 数据与向量库（本地产物，非源码）
-chroma_db/
-data/*.db
-data/*.db-shm
-data/*.db-wal
-data/*.sqlite3
-output/
-
-# 日志
-*.log
-prefetch_log.txt
-preflight_output.txt
-test_log.txt
-
-# 密钥与本地配置（切勿入库）
-.env
-
-# 本地预备缓存（真实行情/整矿，可能较大，不入库）
-data/cache/
-
-# 注意：data/offline/（仓库内置离线数据源）需要入库，
-# 以便其他用户克隆后开箱即用，因此不能列入 .gitignore。
-
-# HuggingFace / 向量模型缓存（下载产物，非源码）
-# 若 config.yaml 的 rag.hf_home 指向仓库内目录（如 data/models），请保留此行
-data/models/
-~/.cache/huggingface/
-
-
-# 虚拟环境
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+build/
+dist/
 .venv/
 venv/
-env/
 
-# --- 以下为本地私有 / 运行时产物，不入库 ---
-# CodeBuddy 项目数据（隐私，非源码）
+# Secrets and IDE-local state
+.env
 .codebuddy/
+.vscode/
+.idea/
 
-# 本地运行日志与临时开发产物
-*.err
-err_norm.txt
-norm_err.txt
-norm_out.txt
+# Runtime research outputs and private/local datasets
+runs/
+data/
+output/
+demo_output/
+chroma_db/
+/models/
 
-# 知识库自动更新 / 因子衰减监测的运行时产物（非源码）
-data/auto_knowledge.jsonl
-data/factor_decay.json
-verify_out.txt
-scripts/_ocr_status.txt
-scripts/_ocr_pdf.log
-scripts/_ocr_pdf.err
+# Legacy native/runtime artifacts are not part of v2
+/fg_native*.pyd
+/fg_native*.so
+/native/
+/third_party/
+/factorgpt-skill/
+/hf_space/
+/ima_subscription/
+/scripts/
+/project_review_*.md
+/research_report_*.md
+/FactorGPT_金融创新大赛参赛文本.md
 
-# 申报书与项目报告（文字类文档，不入库）
-*作品申报书*
-*项目报告*
-
-# 阶段性复审/加固报告：本地留存的内部过程文档，不入库
-project_review_*.md
-research_report_*.md
-
-# 模型权重（大体积，下载产物，非源码）
-models/
-
-# demo 运行的临时输出（日志/报告），仅入库 PNG 回测图
-demo_output/*.txt
-demo_output/*_report.md
-demo_output/*_report.json
-
-# 数据产物（整矿缓存 / 导入产物 / 图片型 PDF / OCR 知识语料）
-data/cache/
-data/knowledge/
-data/experiments/
-data/*.jsonl
-
-# 依赖/环境探测输出（一次性排查产物）
-dep_check*.txt
-pw_*.txt
-chromium_install.txt
-kw_*.txt
-probe_*.txt
-test_out.txt
-
-# ima 订阅库爬取的运行时断点（机器相关，不入库；清单与基线入库）
-ima_subscription/crawl_state.json
-
-# 第三方 skill 的本地副本（非本项目源码，按需自行获取）
-third_party/ima_skills/
-# Headline Arena forward-test ledger (local runtime artifact, not source)
-data/forwardtest/
-
-# mining runtime artifacts (machine-specific, regenerate locally)
-data/mining_baseline*.json
-data/factor_genome.json
-data/failure_memory.json
-
-# 高频 L2 快照：源文件与二级切片缓存都不入库（单日 15.8M 行），
-# 由 config.yaml 的 data.hf.file / search_dirs 在本机指向真实路径
-data/hf/
-
-# 对话式挖掘的用户上传材料（可能含私密数据），只留运行时目录
-data/uploads/
-
-# 本地图文模型的训练产物（由 scripts/train_multimodal.py 可复现生成）
-data/models/
-
-# 原生热核构建产物（由 scripts/build_native.py 生成）
-# DLL/SO 含本机绝对路径与 PDB，入库只会造成平台冲突
-build/
-fg_native*.pyd
-fg_native*.so
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db

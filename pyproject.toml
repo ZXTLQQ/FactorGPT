@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "factorgpt"
+version = "2.0.0"
+description = "Leakage-aware A-share factor research, trainable models and cost-aware backtesting"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+authors = [{name = "FactorGPT contributors"}]
+keywords = ["quantitative-finance", "factor-research", "a-share", "pytorch", "llm"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+  "numpy>=1.26,<3",
+  "pandas>=2.1,<3",
+  "scipy>=1.11,<2",
+  "scikit-learn>=1.4,<2",
+  "joblib>=1.3,<2",
+  "pyarrow>=14,<27",
+  "PyYAML>=6,<7",
+]
+
+[project.optional-dependencies]
+sequence = ["torch>=2.2,<3"]
+dev = ["pytest>=8,<10", "pytest-cov>=5,<8", "ruff==0.16.*"]
+
+[project.urls]
+Homepage = "https://github.com/ZXTLQQ/FactorGPT"
+Repository = "https://github.com/ZXTLQQ/FactorGPT"
+Issues = "https://github.com/ZXTLQQ/FactorGPT/issues"
+
+[project.scripts]
+factorgpt = "factorgpt.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["factorgpt*"]
+
+[tool.coverage.run]
+source = ["factorgpt"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 80
