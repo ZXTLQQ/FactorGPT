@@ -1,95 +1,107 @@
 # FactorGPT 2.0
 
-**可审计、无隐性未来函数、成本可解释的 A 股多因子研究与训练平台。**
+**Leakage-aware, cost-aware, and auditable A-share factor research.**
 
-FactorGPT 2.0 是一次破坏性重构：旧版静态股票池、静态市值中性化、同日/滚动标签混用、无成本主指标、未训练随机 Transformer 和静默模板兜底均已移除。新版先保证研究证据可信，再增加模型复杂度。
+FactorGPT is a research platform for building causal features, training reproducible models, and evaluating portfolios under explicit execution assumptions. It prioritizes trustworthy evidence over model complexity: point-in-time data, a shared information clock, isolated walk-forward evaluation, and trade-level audit artifacts are built into the main workflow.
 
 [![Python](https://img.shields.io/badge/Python-3.11%2B-blue.svg)](https://www.python.org/)
 [![CI](https://github.com/ZXTLQQ/FactorGPT/actions/workflows/ci.yml/badge.svg)](https://github.com/ZXTLQQ/FactorGPT/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-## 核心能力
+![FactorGPT architecture and information flow](docs/assets/architecture.png)
 
-| 层 | 已实现 | 明确边界 |
+## Why FactorGPT 2.0
+
+Version 2.0 is a ground-up rebuild. It removes static survivorship-biased universes, present-day industry and market-cap snapshots, inconsistent forward labels, headline returns without costs, untrained random-network signals, and silent LLM fallbacks.
+
+The main experiment path now enforces five rules:
+
+1. **Information availability:** financial reports become usable only after their effective announcement date; index membership is represented by dated intervals.
+2. **Explicit execution timing:** a signal generated after the close cannot execute at that same close.
+3. **Out-of-sample discipline:** train, validation, test, purge, embargo, and confirmation dates are explicit; insufficient data raises an error instead of triggering an in-sample fallback.
+4. **Economic execution:** cash, holdings drift, fees, slippage, suspensions, price limits, participation limits, and partial fills share one ledger.
+5. **Auditable evidence:** every run stores configuration, data fingerprints, fold boundaries, predictions, model metadata, trades, metrics, and artifact hashes.
+
+## Example experiment output
+
+The figure below is generated from the included synthetic demonstration artifacts. It shows confirmation-period NAV and drawdown, isolated walk-forward folds, and itemized execution costs—not a live-trading record.
+
+![Synthetic FactorGPT experiment output](docs/assets/synthetic_demo.png)
+
+> **Synthetic data only.** The demonstration validates software behavior. Its short samples and numerical results are not evidence of investment performance.
+
+## Capabilities and boundaries
+
+| Layer | Implemented | Deliberate boundary |
 |---|---|---|
-| 数据 | 严格行情契约、显式单位/复权声明、PIT 财报与历史成分区间、四季 TTM、数据指纹 | 不附带被静态成分污染的“真实”历史数据；用户需接入有授权的数据 |
-| 因子 | 因果量价/质量因子、逐日 MAD、z-score、行业与逐日市值中性化、注册表 | 未来数据扰动有回归测试；不使用当前行业/市值快照回填历史 |
-| 标签 | 唯一前向收益入口，支持任意持有期与执行滞后；逐日截面 rank 标签 | 收盘信号禁止同一收盘成交 |
-| 切分 | walk-forward、validation、`purge=lag+horizon`、embargo、独立 confirmation | 样本不足直接失败，不回退到全样本训练测试 |
-| 模型 | Ridge、HistGradientBoosting；PyTorch 因果窗口 GRU、AdamW、early stopping、存档恢复 | 未训练模型不能推理；没有随机网络伪 alpha |
-| 组合 | 多头 top-k、权重/行业上限、持仓漂移、现金、部分成交、参与率、停牌和涨跌停约束 | 不做空；日频收盘模型；允许碎股，未模拟整手 |
-| 成本 | 双边佣金、最低佣金、卖方印花税、双边过户费、双边滑点；gross/net | 不声称覆盖所有市场冲击与实盘撮合细节 |
-| 统计 | IC/RankIC/ICIR、收益风险指标、Newey–West、BH-FDR、DSR、CSCV/PBO | 闸门不是盈利保证；单模型无法产生有意义的 PBO 分布 |
-| LLM | OpenAI-compatible 客户端、严格 JSON、字段/算子白名单、强制引用、时间上下文隔离、哈希审计 | 仅生成研究假设；不执行代码、不下单、不接触评估集；失败不模板兜底 |
+| Data | Strict bar schema, explicit units and adjustment declarations, PIT announcements, historical membership intervals, four-quarter TTM, data fingerprints | Licensed real-world data is not bundled; schema validation does not prove completeness or PIT coverage |
+| Factors | Causal price, liquidity, and quality factors; daily MAD clipping, z-scores, industry/log-cap neutralization; factor registry | Missing daily covariates skip neutralization explicitly; no static snapshot backfill |
+| Labels | One forward-return implementation with configurable horizon and execution lag; daily cross-sectional rank labels | A complete market calendar is required; sparse observations cannot jump across missing dates |
+| Validation | Walk-forward folds, validation windows, `purge = lag + horizon`, embargo, and held-out confirmation | No random row split and no full-sample fallback when a causal split is infeasible |
+| Models | Ridge, HistGradientBoosting, and a trainable PyTorch GRU with causal windows, missing-value masks, AdamW, early stopping, and checkpoint recovery | An unfitted model cannot predict or save; random untrained outputs are never presented as alpha |
+| Portfolio | Long-only top-k targets, name and industry caps, cash and holdings drift, suspensions, directional price limits, share-volume participation, and partial fills | Daily close execution; fractional shares are allowed; board lots and short selling are not modeled |
+| Costs | Two-sided commission, minimum commission, sell-side stamp tax, two-sided transfer fee, adverse slippage, gross and net metrics | The engine is not a full market-impact or live-order matching simulator |
+| Statistics | IC/RankIC/ICIR, return and risk metrics, Newey–West tests, BH-FDR, Deflated Sharpe Ratio, and CSCV/PBO | Insufficient inputs return `insufficient`; a statistical gate is not a profit guarantee |
+| LLM copilot | OpenAI-compatible client, strict JSON, citation-bearing proposals, field/operator allowlists, temporal context checks, and hash-only provenance | Hypothesis generation only: no arbitrary code execution, orders, or silent template fallback |
 
-## 信息时钟
+## Quick start
 
-所有模块共享同一约定：信号在交易日 \(t\) 收盘后形成，在 \(t+lag\) 收盘入场，持有 \(h\) 个交易观测后退出：
-
-\[
-R_{t,lag,h}=\frac{P_{t+lag+h}}{P_{t+lag}}-1,\qquad lag\ge 1.
-\]
-
-组合权重的日期是**实际执行日**，不是信号日。任何模块都不再自行定义另一套“未来收益”。
-
-## 快速开始
+FactorGPT requires Python 3.11 or newer.
 
 ```bash
 git clone https://github.com/ZXTLQQ/FactorGPT.git
 cd FactorGPT
 python -m venv .venv
-# Linux/macOS: source .venv/bin/activate
-# Windows: .venv\Scripts\activate
+
+# Linux/macOS
+source .venv/bin/activate
+# Windows
+# .venv\Scripts\activate
+
 python -m pip install -U pip
 pip install -e ".[dev]"
 pytest -q
 factorgpt demo --config config.yaml --output runs
 ```
 
-无需网络、API key 或外部数据。演示使用**明确标记的合成数据**，输出不能解释为真实市场业绩。
+The demo is offline and needs neither external data nor an API key. Existing run directories are protected by default; use a new `experiment_id` or explicitly pass `--overwrite`.
 
-查看因子目录或检查自己的行情文件：
+Inspect the factor registry or validate your own bar file:
 
 ```bash
 factorgpt factors
-factorgpt validate-data --bars /path/bars.parquet \
-  --volume-unit shares --amount-unit CNY --price-adjustment none
+factorgpt validate-data --bars /path/to/bars.parquet \
+  --volume-unit shares \
+  --amount-unit CNY \
+  --price-adjustment none
 ```
 
-单位不会根据数值大小猜测。`volume` 统一为股，`amount` 统一为人民币元。
+Units are never inferred from magnitude. Internally, `volume` is expressed in shares and `amount` in CNY.
 
-## 实验产物
+## One shared information clock
 
-每次运行生成一个独立目录：
+A signal is formed after the close at date \(t\), entered at the close \(lag\) global trading-calendar dates later, and exited \(h\) calendar dates after entry:
 
-```text
-runs/<experiment_id>/
-├── config.json                 # 完整配置
-├── manifest.json               # 数据指纹、配置哈希、模型元数据、产物 SHA-256
-├── folds.json                  # 每个训练/验证/测试/确认区间及 purge/embargo
-├── metrics.json                # 严格 JSON；不可估值为 null，不伪装成 0/NaN
-├── predictions.parquet         # walk_forward 与 confirmation 分开标记
-├── walk_forward_daily.csv
-├── confirmation_daily.csv
-├── confirmation_trades.csv     # 实际成交、费用、部分成交状态
-├── model.joblib                # 或 PyTorch model/ 目录
-└── report.md
-```
+\[
+R_{t,lag,h}=\frac{P_{t+lag+h}}{P_{t+lag}}-1,\qquad lag\ge 1.
+\]
 
-默认拒绝覆盖已有实验；确需重跑时显式添加 `--overwrite`。推荐为新实验使用新 `experiment_id`。
+Portfolio weights are indexed by **execution date**, not signal date. Each walk-forward fold starts its portfolio with fresh initial capital; validation, purge, embargo, and inter-fold gaps are not compounded into out-of-sample portfolio returns.
 
-## 接入真实数据
+## Use your own data
 
-准备三个 CSV 或 Parquet 文件：
+Prepare three CSV or Parquet tables:
 
-1. `bars`：`date,symbol,open,high,low,close,volume,amount`，可含逐日 `industry,market_cap,tradable,limit_up,limit_down,is_st,list_date`。
-2. `announcements`：`symbol,report_date,ann_date,value`，可含 `version`；`value` 为对应报告期指标。
-3. `membership`：`symbol,start_date,end_date`；`end_date` 可为空，区间按历史生效日期展开。
+1. **Bars:** `date,symbol,open,high,low,close,volume,amount`; optional dated columns include `industry,market_cap,tradable,limit_up,limit_down,is_st,list_date`.
+2. **Announcements:** `symbol,report_date,ann_date,value`, with an optional `version`. `ann_date` is the actual availability date, not the accounting period end.
+3. **Membership:** `symbol,start_date,end_date`; an empty `end_date` represents an open interval.
 
 ```yaml
 experiment_id: csi300_ridge_v1
 output_dir: runs
+n_trials: 1
 factors: [momentum_20_5, reversal_5, volatility_20, amihud_20, quality_roe]
+
 data:
   source: files
   bars_path: /data/bars.parquet
@@ -99,6 +111,7 @@ data:
   amount_unit: CNY
   price_adjustment: backward
   vwap_adjustment: backward
+
 split:
   train_size: 500
   validation_size: 60
@@ -108,22 +121,30 @@ split:
   horizon: 5
   embargo: 5
   confirmation_size: 120
-model: {kind: ridge, seed: 42, options: {alpha: 10.0}}
+
+model:
+  kind: ridge
+  seed: 42
+  options: {alpha: 10.0}
 ```
 
-随后运行：
+Run the experiment:
 
 ```bash
-factorgpt run --config /path/experiment.yaml
+factorgpt run --config /path/to/experiment.yaml
 ```
 
-只有 `ann_date` 生效后的财报才能进入特征；只有历史区间内的成分股才能进入对应日期的宇宙。schema 校验通过不代表数据完整性、授权或 PIT 覆盖已经得到证明。
+File mode requires all unit and adjustment declarations. See the [data contract](docs/data-contract.md) for schema details and the real-data acceptance checklist.
 
-## PyTorch 序列训练
+## Trainable sequence models
+
+Install the optional PyTorch extra:
 
 ```bash
 pip install -e ".[sequence]"
 ```
+
+Then select the GRU in YAML:
 
 ```yaml
 model:
@@ -140,53 +161,78 @@ model:
     device: cpu
 ```
 
-GRU 使用同一股票当前及过去的窗口，缺失 mask 与特征一并输入；标准化仅拟合训练区间，验证日期由外部切分传入。保存目录包含网络配置、权重、normalizer、训练元数据和 history。
+The GRU uses only current and past observations for each symbol. Its normalizer is fitted on exact training dates, embargo endpoints are excluded, and validation is supplied by the external fold rather than randomly inferred. Checkpoints contain configuration, weights, normalization statistics, metadata, and training history.
 
-## 受限 LLM 研究副驾
+## Constrained LLM research copilot
 
-核心回测不依赖 LLM。`propose` 只请求带引用的结构化因子假设：
+The quantitative engine does not require an LLM. The optional `propose` command requests a structured factor hypothesis with a citation:
 
 ```bash
 export OPENAI_API_KEY="..."
-factorgpt propose "提出一个低换手的量价研究假设" \
+factorgpt propose "Propose a low-turnover price-volume hypothesis" \
   --base-url https://api.openai.com/v1 \
-  --model-name your-model --provider openai \
+  --model-name your-model \
+  --provider openai \
   --knowledge-cutoff 2024-12-31 \
-  --search-start 2021-01-01 --search-end 2024-12-31 \
-  --train-start 2020-01-01 --train-end 2022-12-31
+  --search-start 2021-01-01 \
+  --search-end 2024-12-31 \
+  --train-start 2020-01-01 \
+  --train-end 2022-12-31
 ```
 
-输出需通过严格 JSON、引用、字段和算子白名单校验。模型引用仍需人工或独立文献工具核实；schema 中存在引用字段不等于引用为真。审计日志只保存请求/响应哈希，不保存 key 或原文。
+The high-level research path validates temporal context, JSON structure, citations, fields, and operators. A syntactically valid citation is not automatically a verified citation; independent bibliographic verification remains necessary. Provenance logs store request and response hashes, not credentials or raw private text.
 
-## 文档
+## Experiment artifacts
 
-- [架构与研究流程](docs/architecture.md)
-- [2021–2026 文献、行业需求与模型训练路线](docs/research.md)
-- [数据契约与真实数据验收清单](docs/data-contract.md)
-- [从 v1 迁移](docs/migration.md)
+```text
+runs/<experiment_id>/
+├── config.json                 # Effective configuration
+├── manifest.json               # Data lineage, model metadata, and artifact SHA-256
+├── folds.json                  # Exact train/validation/test/confirmation boundaries
+├── metrics.json                # Strict JSON; unavailable metrics are null
+├── predictions.parquet         # Walk-forward and confirmation predictions
+├── walk_forward_daily.csv      # Isolated fold execution windows only
+├── confirmation_daily.csv
+├── confirmation_trades.csv     # Actual fills, costs, and partial-fill status
+├── model.joblib                # Or a PyTorch model/ directory
+└── report.md
+```
 
-## 项目结构
+## Documentation
+
+- [Architecture and research workflow](docs/architecture.md)
+- [2021–2026 literature, industry requirements, and training roadmap](docs/research.md)
+- [Data contract and real-data acceptance checklist](docs/data-contract.md)
+- [Migration from FactorGPT v1](docs/migration.md)
+
+## Project layout
 
 ```text
 src/factorgpt/
-├── data/          # schema、PIT、历史成分、文件输入、合成验收数据
-├── factors/       # 因子协议、注册表、因果实现、逐日预处理
-├── models/        # sklearn 基线、PyTorch GRU、滚动重训工具
-├── backtest/      # 权重、成本、现金/持仓/成交引擎
-├── validation/    # 指标、时间切分、DSR/PBO/FDR/Newey–West
-├── llm/           # 严格 schema、时间隔离、客户端、provenance
-├── config.py      # 严格 YAML 配置
-├── experiment.py  # 唯一端到端研究流程
-└── cli.py         # run/demo/validate-data/propose
-tests/             # 单元与端到端回归测试
+├── data/          # Schemas, PIT alignment, membership, file I/O, synthetic fixtures
+├── factors/       # Factor protocol, registry, causal implementations, preprocessing
+├── models/        # sklearn baselines, PyTorch GRU, rolling-retraining utilities
+├── backtest/      # Target weights, costs, cash/holdings/trade ledger
+├── validation/    # Metrics, causal splits, Newey–West, FDR, DSR, PBO
+├── llm/           # Strict schemas, temporal guardrails, client, provenance
+├── config.py      # Strict YAML configuration
+├── experiment.py  # End-to-end research workflow
+└── cli.py         # run, demo, factors, validate-data, propose
+tests/             # Unit, integration, causal-regression, and PyTorch tests
 ```
 
-## 尚未实现
+## Development and CI
 
-实时交易、融券/做空、整手与最优委托、完整公司行为账本、HIST/MASTER/iTransformer 生产实现、LLM 微调流水线均未被伪装成已完成功能。后续模型必须先通过同一数据、切分、成本和确认集闸门。
+```bash
+ruff check src tests
+ruff format --check src tests
+pytest -q --cov=factorgpt --cov-fail-under=80
+```
 
-## 贡献与免责声明
+CI runs the same checks on Python 3.11 and 3.12, then executes an end-to-end synthetic smoke test and validates its artifacts. Changes to labels, dates, costs, or execution semantics should include a counterexample regression test.
 
-提交前运行 `pytest -q` 与 `ruff check src tests`。改动标签、日期、成本或成交语义时必须增加反例测试。项目采用 [MIT License](LICENSE)。
+## Scope and disclaimer
 
-**仅用于研究与软件工程验证，不构成投资建议。历史或合成回测不代表未来收益。**
+Live trading, short selling, board-lot optimization, a complete corporate-actions ledger, production HIST/MASTER/iTransformer implementations, and an LLM fine-tuning pipeline are not claimed as implemented features.
+
+FactorGPT is provided for research and software-engineering validation under the [MIT License](LICENSE). **Nothing in this repository constitutes investment advice. Historical or synthetic backtests do not guarantee future results.**

@@ -31,7 +31,24 @@ jobs:
           ruff check src tests --output-format=github
           ruff format --check src tests
       - name: Test with coverage
-        run: pytest -q --cov=factorgpt --cov-fail-under=80
+        run: |
+          set -o pipefail
+          pytest -q --cov=factorgpt --cov-fail-under=80 2>&1 | tee pytest.log
+      - name: Publish failure diagnostics
+        if: failure()
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          log = Path('pytest.log')
+          if log.exists():
+              lines = log.read_text(encoding='utf-8', errors='replace').splitlines()
+              summary = Path(os.environ['GITHUB_STEP_SUMMARY'])
+              with summary.open('a', encoding='utf-8') as handle:
+                  handle.write('\n### Pytest failure diagnostics\n\n```text\n')
+                  handle.write('\n'.join(lines[-250:]))
+                  handle.write('\n```\n')
+          PY
       - name: Synthetic end-to-end smoke test
         run: factorgpt demo --config config.yaml --output /tmp/factorgpt-ci
       - name: Validate strict artifacts
