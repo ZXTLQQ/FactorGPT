@@ -19,11 +19,11 @@ venv/
 .idea/
 
 # Runtime research outputs and private/local datasets
-runs/
-data/
-output/
-demo_output/
-chroma_db/
+/runs/
+/data/
+/output/
+/demo_output/
+/chroma_db/
 /models/
 
 # Legacy native/runtime artifacts are not part of v2
