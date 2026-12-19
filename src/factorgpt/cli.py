@@ -7,8 +7,10 @@ import json
 import sys
 from collections.abc import Sequence
 from dataclasses import replace
+from pathlib import Path
 
 from .config import DataConfig, load_config
+from .dashboard import serve_dashboard
 from .data.io import dataframe_fingerprint, load_bars
 from .experiment import run_experiment
 from .factors import factor_catalog
@@ -93,6 +95,27 @@ def _propose(args: argparse.Namespace) -> int:
     return 0
 
 
+def _dashboard(args: argparse.Namespace) -> int:
+    return serve_dashboard(
+        runs_dir=args.runs,
+        host=args.host,
+        port=args.port,
+        open_browser=not args.no_browser,
+    )
+
+
+def _console(args: argparse.Namespace) -> int:
+    from .console import Console
+
+    return Console(
+        ai_base_url=args.ai_base_url,
+        ai_model=args.ai_model,
+        ai_provider=args.ai_provider,
+        ai_api_key_env=args.ai_api_key_env,
+        provenance_path=Path(args.provenance),
+    ).run()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="factorgpt", description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -142,6 +165,31 @@ def build_parser() -> argparse.ArgumentParser:
     propose.add_argument("--prompt-version", default="research-v2")
     propose.add_argument("--provenance", default="runs/llm_provenance.jsonl")
     propose.set_defaults(handler=_propose)
+
+    dashboard = subparsers.add_parser(
+        "dashboard", help="serve a read-only local dashboard for experiment artifacts"
+    )
+    dashboard.add_argument("--runs", default="runs", help="directory containing run artifacts")
+    dashboard.add_argument("--host", default="127.0.0.1", help="local bind address")
+    dashboard.add_argument("--port", type=int, default=8765, help="local port (default: 8765)")
+    dashboard.add_argument(
+        "--no-browser", action="store_true", help="print the URL without opening a browser"
+    )
+    dashboard.set_defaults(handler=_dashboard)
+
+    console = subparsers.add_parser(
+        "console", help="start the interactive terminal console for data sources and local AI"
+    )
+    console.add_argument(
+        "--ai-base-url", default="http://localhost:11434/v1", help="OpenAI-compatible endpoint"
+    )
+    console.add_argument("--ai-model", default="", help="model name served by the endpoint")
+    console.add_argument("--ai-provider", default="local", help="provider label for provenance")
+    console.add_argument(
+        "--ai-api-key-env", default="OPENAI_API_KEY", help="environment variable holding the key"
+    )
+    console.add_argument("--provenance", default="runs/llm_provenance.jsonl")
+    console.set_defaults(handler=_console)
     return parser
 
 

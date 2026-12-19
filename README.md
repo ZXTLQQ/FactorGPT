@@ -66,6 +66,64 @@ factorgpt demo --config config.yaml --output runs
 
 The demo is offline and needs neither external data nor an API key. Existing run directories are protected by default; use a new `experiment_id` or explicitly pass `--overwrite`.
 
+### Browse results in a local dashboard
+
+A read-only local dashboard is included for browsing and analyzing artifacts produced by `demo` or `run`:
+
+```bash
+factorgpt dashboard --runs runs
+```
+
+It prints `http://127.0.0.1:8765/` and opens that URL in the default browser. Use `--host` and `--port` to change the local binding, or `--no-browser` to print the URL without opening a browser. Press Ctrl+C in the terminal to stop the server. The server only reads files under the selected runs directory and never writes experiment data.
+
+Each run page renders the analysis directly in the browser:
+
+- run context and key metric cards, with a synthetic-data warning when applicable
+- confirmation NAV, gross NAV, drawdown, and turnover charts
+- per-fold walk-forward returns and a train/validation/purge/test/embargo/confirmation timeline
+- transaction cost composition, prediction distribution, and daily ledger and trade tables
+
+All charts are server-rendered inline SVG, so the dashboard needs no frontend build step and no external network access. Raw JSON and the Markdown report remain available in a collapsed section, and every artifact can be downloaded from the same page.
+
+### Register local data sources and talk to a local AI
+
+The interactive console lets you register your own data sources and converse with a local, OpenAI-compatible model without editing configuration files:
+
+```bash
+pip install -e ".[connectors]"   # SQLAlchemy, tushare, akshare; all imported lazily
+factorgpt console --ai-base-url http://localhost:11434/v1 --ai-model your-local-model
+```
+
+Inside the console, `help` lists every command:
+
+```text
+data add-file local C:\data\bars.csv --volume-unit shares --amount-unit CNY --price-adjustment none
+data add-db warehouse --dsn postgresql+psycopg://user:secret@localhost:5432/db --table bars --limit 100000
+data add-tushare ts --symbols 000001.SZ,600000.SH --start 20200101 --end 20241231 --token-env TUSHARE_TOKEN
+data add-akshare ak --symbols 000001 --start 20200101 --end 20241231 --adjust forward
+data list
+data inspect local
+data export local C:\data\bars.parquet
+
+ai status
+ai model your-local-model
+ai endpoint http://localhost:11434/v1
+ai key-env LOCAL_LLM_KEY
+ai context --search-start 2021-01-01 --search-end 2024-12-31 --knowledge-cutoff 2024-12-31 --train-start 2020-01-01 --train-end 2022-12-31
+ai chat which factors does this dataset support?
+ai ask propose a low-turnover price-volume hypothesis
+quit
+```
+
+Every source declares its units and adjustment explicitly; nothing is inferred from magnitude, and each loaded table passes the same strict bar contract as `validate-data`. `data export` writes a Parquet file you can reference from an experiment with `data.source: files`.
+
+Safety boundaries of the console:
+
+- Credentials are never printed: DSNs are shown without user information, and Tushare tokens are read from the environment variable named by `--token-env`.
+- The AI can explain data and propose guarded factor hypotheses only. It cannot execute code, run SQL, place orders, or modify files.
+- `ai ask` runs the same constrained research path as `factorgpt propose`, so temporal context, citations, and field/operator allowlists are still enforced.
+- Non-local endpoints must use HTTPS; API keys are read from the environment variable named by `--ai-api-key-env` and are excluded from provenance logs.
+
 Inspect the factor registry or validate your own bar file:
 
 ```bash
@@ -209,15 +267,16 @@ runs/<experiment_id>/
 
 ```text
 src/factorgpt/
-├── data/          # Schemas, PIT alignment, membership, file I/O, synthetic fixtures
+├── data/          # Schemas, PIT alignment, membership, file I/O, user data-source adapters
 ├── factors/       # Factor protocol, registry, causal implementations, preprocessing
 ├── models/        # sklearn baselines, PyTorch GRU, rolling-retraining utilities
 ├── backtest/      # Target weights, costs, cash/holdings/trade ledger
 ├── validation/    # Metrics, causal splits, Newey–West, FDR, DSR, PBO
 ├── llm/           # Strict schemas, temporal guardrails, client, provenance
 ├── config.py      # Strict YAML configuration
+├── console.py     # Interactive data-source and local-AI console
 ├── experiment.py  # End-to-end research workflow
-└── cli.py         # run, demo, factors, validate-data, propose
+└── cli.py         # run, demo, factors, validate-data, propose, dashboard, console
 tests/             # Unit, integration, causal-regression, and PyTorch tests
 ```
 
